@@ -69,7 +69,7 @@ export async function buildApp(d: Deps, opts: { webRoot?: string; logger?: Fasti
   const hasWeb = opts.webRoot !== undefined && existsSync(opts.webRoot);
   if (hasWeb) {
     await app.register(fastifyStatic, { root: opts.webRoot! });
-    for (const path of ['/cabinet', '/s']) app.get(path, (_req, reply) => reply.sendFile('index.html'));
+    for (const path of ['/cabinet', '/s', '/staff']) app.get(path, (_req, reply) => reply.sendFile('index.html'));
   }
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Сторінку не знайдено.' } }));
   return app;

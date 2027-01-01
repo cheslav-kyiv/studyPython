@@ -61,7 +61,7 @@ export type AuditEventType =
   | 'SHARE_TOKEN_CREATED' | 'SHARE_TOKEN_REVOKED' | 'VERIFY_QUERIED'
   // розширення поверх обов'язкового набору
   | 'VERSION_ADDED' | 'VISIBILITY_CHANGED' | 'TICKET_CREATED' | 'TICKET_CLOSED'
-  | 'REGISTRY_EXPORTED' | 'KEY_ACTIVATED' | 'KEY_RETIRED';
+  | 'REGISTRY_EXPORTED' | 'KEY_ACTIVATED' | 'KEY_RETIRED' | 'HOLDER_EMAIL_CHANGED';
 
 export interface AuditEvent {
   type: AuditEventType;

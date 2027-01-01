@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { DocumentType, EffectiveStatus } from '../domain/verification/status.ts';
-import { messageOf, type PublicRecord } from './api.ts';
+import { messageOf, type HistoryItem, type PublicRecord } from './api.ts';
 
 export const STATUS: Record<EffectiveStatus, { icon: string; label: string; hint: string }> = {
   active: { icon: '✓', label: 'Чинний', hint: 'Документ видано й він чинний на сьогодні.' },
@@ -76,3 +76,10 @@ export const onSubmit = (fn: (form: FormData) => void) => (e: FormEvent<HTMLForm
   fn(new FormData(e.currentTarget));
 };
 export const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
+
+const HISTORY: Record<string, string> = { CERTIFICATE_ISSUED: 'Видано', STATUS_CHANGED: 'Змінено статус', VERSION_ADDED: 'Додано версію', VISIBILITY_CHANGED: 'Змінено публічну видимість' };
+export const HistoryList = ({ items }: { items: HistoryItem[] }) => (
+  <ol className="plain">{items.map((h, i) => (
+    <li key={i}><strong>{HISTORY[h.type] ?? h.type}</strong>{h.type === 'STATUS_CHANGED' && h.fromStatus ? `: ${STATUS[h.fromStatus].label} → ${STATUS[h.toStatus].label}` : ''}, {dateTime(h.at)}<br />Причина: {h.reason}</li>
+  ))}</ol>
+);

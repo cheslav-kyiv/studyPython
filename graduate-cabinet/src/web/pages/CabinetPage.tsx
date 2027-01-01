@@ -1,62 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { EffectiveStatus } from '../../domain/verification/status.ts';
-import { ApiFailure, del, download, get, messageOf, post, type Card, type CardDetails, type Share } from '../api.ts';
-import { Alert, date, dateTime, DOC_TYPE, Facts, onSubmit, recordRows, STATUS, StatusBadge, text, TypeNote, useAction } from '../ui.tsx';
+import { del, download, get, messageOf, post, type Card, type CardDetails, type Share } from '../api.ts';
+import { Alert, date, dateTime, DOC_TYPE, Facts, HistoryList, onSubmit, recordRows, STATUS, StatusBadge, text, TypeNote, useAction } from '../ui.tsx';
+import { Session } from '../session.tsx';
 
-interface Me { role: 'owner' | 'issuer' | 'operator'; fullName: string }
-
-export function CabinetPage() {
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
-  const [error, setError] = useState('');
-  const load = useCallback(() => void get<Me>('/me').then(setMe, (e) => {
-    if (e instanceof ApiFailure && e.code === 'unauthenticated') setMe(null);
-    else setError(messageOf(e));
-  }), []);
-  useEffect(load, [load]);
-
-  if (error) return <Alert>{error}</Alert>;
-  if (me === undefined) return <p role="status">Завантажуємо…</p>;
-  if (me === null) return <Login onDone={load} />;
-  return (
-    <>
-      <div className="row">
-        <p>Ви ввійшли як <strong>{me.fullName}</strong></p>
-        <button className="secondary" onClick={() => void post('/auth/logout').then(() => setMe(null), (e) => setError(messageOf(e)))}>Вийти</button>
-      </div>
-      {me.role === 'owner' ? <Certificates /> : <p className="panel">Це службовий обліковий запис. Для нього доступний лише API, описаний у README.</p>}
-    </>
-  );
-}
-
-function Login({ onDone }: { onDone: () => void }) {
-  const [challengeId, setChallengeId] = useState('');
-  const { busy, error, run } = useAction();
-  return challengeId ? (
-    <form key="code" className="panel" onSubmit={onSubmit((f) => void run(async () => {
-      await post('/auth/verify-code', { challengeId, code: text(f, 'code') });
-      onDone();
-    }))}>
-      <p role="status">Якщо дані є в системі, код надіслано на зареєстровану пошту. Він діє 10 хвилин.</p>
-      <label htmlFor="code">Код із листа</label>
-      <input id="code" name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} title="6 цифр" autoFocus />
-      <Alert>{error}</Alert>
-      <div className="row">
-        <button disabled={busy}>Увійти</button>
-        <button type="button" className="secondary" onClick={() => setChallengeId('')}>Надіслати новий код</button>
-      </div>
-    </form>
-  ) : (
-    <form key="identifier" className="panel" onSubmit={onSubmit((f) => void run(async () => {
-      setChallengeId((await post<{ challengeId: string }>('/auth/request-code', { identifier: text(f, 'identifier') })).challengeId);
-    }))}>
-      <label htmlFor="identifier">Електронна пошта або номер сертифіката</label>
-      <input id="identifier" name="identifier" required minLength={3} maxLength={254} autoComplete="username" />
-      <p className="hint">Одноразовий код надійде на пошту, указану під час видачі документа.</p>
-      <Alert>{error}</Alert>
-      <button disabled={busy}>Отримати код</button>
-    </form>
-  );
-}
+export const CabinetPage = () => (
+  <Session identifierLabel="Електронна пошта або номер сертифіката">
+    {(me) => me.role === 'owner' ? <Certificates /> : <p className="panel">Це службовий обліковий запис. Перейдіть до <a href="/staff">службової панелі</a>.</p>}
+  </Session>
+);
 
 function Certificates() {
   const [items, setItems] = useState<Card[] | null>(null);
@@ -101,7 +53,6 @@ function Certificates() {
 
 const PURPOSE: Record<string, string> = { employment: 'Працевлаштування', partnership: 'Партнерство', commission: 'Комісія', other: 'Інше' };
 const SHARE_STATE: Record<Share['state'], string> = { active: 'Діє', revoked: 'Відкликано', expired: 'Строк минув', exhausted: 'Ліміт переглядів вичерпано' };
-const HISTORY: Record<string, string> = { CERTIFICATE_ISSUED: 'Видано', STATUS_CHANGED: 'Змінено статус', VERSION_ADDED: 'Додано версію', VISIBILITY_CHANGED: 'Змінено публічну видимість' };
 const ACCESS: Record<string, string> = { FULL_COPY_DOWNLOADED: 'Завантажено повну копію', VERIFY_QUERIED: 'Перевірено статус', SHARE_TOKEN_CREATED: 'Створено посилання', SHARE_TOKEN_REVOKED: 'Відкликано посилання' };
 const ACTOR: Record<string, string> = { owner: 'ви', issuer: 'емітент', verifier: 'перевіряльник', operator: 'оператор', system: 'система' };
 
@@ -185,9 +136,7 @@ function Details({ id, onBack }: { id: string; onBack: () => void }) {
 
       <section className="panel">
         <h2>Історія документа</h2>
-        <ol className="plain">{cert.history.map((h, i) => (
-          <li key={i}><strong>{HISTORY[h.type] ?? h.type}</strong>{h.type === 'STATUS_CHANGED' && h.fromStatus ? `: ${STATUS[h.fromStatus].label} → ${STATUS[h.toStatus].label}` : ''}, {dateTime(h.at)}<br />Причина: {h.reason}</li>
-        ))}</ol>
+        <HistoryList items={cert.history} />
         <h2>Історія доступів</h2>
         {cert.accessLog.length === 0 ? <p>Звернень ще не було.</p> : (
           <ol className="plain">{cert.accessLog.map((e, i) => <li key={i}>{dateTime(e.at)}: {ACCESS[e.type] ?? e.type} ({ACTOR[e.by]}{e.via === 'share_token' ? ', за посиланням' : e.via === 'number' ? ', за номером' : ''})</li>)}</ol>

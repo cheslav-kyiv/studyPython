@@ -145,3 +145,17 @@ export function retireKey(d: Deps, actor: UserSubject, kid: string) {
     await d.audit.append({ type: 'KEY_RETIRED', actorKind: 'issuer', actorId: actor.id, details: { kid } }, tx);
   }, { actorId: actor.id });
 }
+
+/** Виправляє пошту власника й завершує всі його сеанси та незавершені входи зі старої адреси. */
+export function changeHolderEmail(d: Deps, actor: UserSubject, certificateId: string, email: string) {
+  return withTx(d.db, async (tx) => {
+    const cert = await lockCertificate(tx, certificateId);
+    await tx.query('UPDATE users SET email = $2 WHERE id = $1', [cert.owner_id, email]).catch((e) => {
+      if (e.code === '23505') throw new ApiError(409, 'email_taken', 'Ця пошта вже належить іншому обліковому запису.');
+      throw e;
+    });
+    await tx.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [cert.owner_id]);
+    await tx.query('UPDATE login_challenges SET consumed_at = now() WHERE user_id = $1 AND consumed_at IS NULL', [cert.owner_id]);
+    await d.audit.append({ type: 'HOLDER_EMAIL_CHANGED', certificateId, actorKind: 'issuer', actorId: actor.id }, tx);
+  }, { actorId: actor.id });
+}

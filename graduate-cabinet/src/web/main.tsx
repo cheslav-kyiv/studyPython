@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { CabinetPage } from './pages/CabinetPage.tsx';
 import { SharePage } from './pages/SharePage.tsx';
+import { StaffPage } from './pages/StaffPage.tsx';
 import { VerifyPage } from './pages/VerifyPage.tsx';
 
 const path = location.pathname.replace(/\/+$/, '') || '/';
 const [Page, title] =
   path === '/cabinet' ? ([CabinetPage, 'Кабінет випускника ВАГ'] as const)
+  : path === '/staff' ? ([StaffPage, 'Службова панель ВАГ'] as const)
   : path === '/s' ? ([SharePage, 'Перевірка за посиланням власника'] as const)
   : ([VerifyPage, 'Перевірка документа ВАГ'] as const);
 document.title = title;

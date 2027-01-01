@@ -2,12 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import { withTx } from '../adapters/db.ts';
 import type { AuditRecord } from '../adapters/qip/port.ts';
 import type { StoredStatus } from '../domain/verification/status.ts';
-import { ApiError, requireRole, type Deps } from './context.ts';
-import { activateConfiguredKey, addVersion, changeStatus, changeVisibility, issueCertificate, retireKey, type IssueInput } from './registry.ts';
+import { card } from './cabinet.ts';
+import { ApiError, requireCertificate, requireRole, type Deps } from './context.ts';
+import { activateConfiguredKey, addVersion, changeHolderEmail, changeStatus, changeVisibility, issueCertificate, retireKey, type IssueInput } from './registry.ts';
 
 const uuidParam = { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } as const;
 const reason = { type: 'string', pattern: '\\S', minLength: 3, maxLength: 1000 } as const;
 const documentBase64 = { type: 'string', minLength: 8, maxLength: 14_000_000 } as const;
+const email = { type: 'string', maxLength: 254, pattern: '^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$' } as const;
 const date = { type: 'string', format: 'date' } as const;
 const BODY_LIMIT = 15 * 1024 * 1024;
 type ById = { Params: { id: string } };
@@ -25,13 +27,30 @@ const csvCell = (v: unknown) => {
 
 export function adminRoutes(app: FastifyInstance, d: Deps) {
   // ── Емітент: ГС «ВАГ» ──
+  app.get('/api/v1/admin/certificates', async (req) => {
+    requireRole(req, 'certificate:issue');
+    return { certificates: (await d.qip.listAll()).reverse().map((c) => ({
+      id: c.id, number: c.number, documentType: c.documentType, holder: c.ownerName, programme: c.programme, issuedOn: c.issuedOn, status: c.status,
+    })) };
+  });
+  app.get<ById>('/api/v1/admin/certificates/:id', { schema: { params: uuidParam } }, async (req) => {
+    const cert = await requireCertificate(d, requireRole(req, 'certificate:issue'), req.params.id, 'certificate:read');
+    const [history, holder] = await Promise.all([d.qip.history(cert.id), d.db.query('SELECT email FROM users WHERE id = $1', [cert.ownerId])]);
+    return { ...card(cert), storedStatus: cert.storedStatus, holderEmail: holder.rows[0].email, history };
+  });
+  app.post<ById & { Body: { email: string } }>('/api/v1/admin/certificates/:id/holder-email', {
+    schema: { params: uuidParam, body: { type: 'object', required: ['email'], properties: { email } } },
+  }, async (req, reply) => {
+    await changeHolderEmail(d, requireRole(req, 'certificate:issue'), req.params.id, req.body.email);
+    return reply.code(204).send();
+  });
   app.post<{ Body: IssueInput }>('/api/v1/admin/certificates', {
     bodyLimit: BODY_LIMIT,
     schema: { body: { type: 'object', required: ['number', 'documentType', 'holder', 'programme', 'issuedOn', 'documentBase64', 'reason'], properties: {
       number: { type: 'string', maxLength: 64 },
       documentType: { enum: ['school_certificate', 'qualification_record'] },
       holder: { type: 'object', required: ['email', 'fullName'], properties: {
-        email: { type: 'string', maxLength: 254, pattern: '^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$' },
+        email,
         fullName: { type: 'string', pattern: '\\S', maxLength: 200 } } },
       programme: { type: 'string', pattern: '\\S', maxLength: 300 },
       level: { type: 'string', maxLength: 100 },
@@ -84,6 +103,11 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
     return { events: await d.audit.page(req.query.after, req.query.limit) };
   });
 
+  app.get('/api/v1/admin/keys', async (req) => {
+    requireRole(req, 'keys:manage');
+    const { rows } = await d.db.query('SELECT status FROM issuer_keys WHERE kid = $1', [d.signer.kid]);
+    return { kid: d.signer.kid, status: rows[0]?.status ?? 'not_activated' };
+  });
   app.post('/api/v1/admin/keys/activate', async (req) => {
     await activateConfiguredKey(d, requireRole(req, 'keys:manage'));
     return { kid: d.signer.kid };

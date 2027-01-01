@@ -9,7 +9,7 @@ import { createTicket } from './tickets.ts';
 const idParam = { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } } as const;
 type ById = { Params: { id: string } };
 
-const card = (c: CertificateState) => ({
+export const card = (c: CertificateState) => ({
   id: c.id,
   ...verifierView(c, ISSUER_NAME),
   holder: c.ownerName,

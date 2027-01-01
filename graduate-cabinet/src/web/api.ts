@@ -70,8 +70,9 @@ export interface Share {
   downloadCount: number;
   state: 'active' | 'revoked' | 'expired' | 'exhausted';
 }
+export interface HistoryItem { type: string; fromStatus: EffectiveStatus | null; toStatus: EffectiveStatus; version: number; reason: string; at: string }
 export interface CardDetails extends Card {
-  history: { type: string; fromStatus: EffectiveStatus | null; toStatus: EffectiveStatus; version: number; reason: string; at: string }[];
+  history: HistoryItem[];
   accessLog: { type: string; at: string; by: string; shareId: string | null; via: string | null }[];
   shares: Share[];
 }

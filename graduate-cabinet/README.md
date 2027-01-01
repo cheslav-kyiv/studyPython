@@ -11,7 +11,8 @@
 | Пошта через SMTP | 🟡 Код є. З реальним сервером не перевірено |
 | Обмін з QIP | 🔵 Є порт `src/adapters/qip/port.ts` і локальна реалізація. Мережевого контракту QIP немає |
 | EIP Core | 🔵 Модуль до нього не звертається |
-| Вебпанель емітента, OIDC/MFA для працівників, підпис в HSM або офлайн | 🔵 Не реалізовано; емітент працює через API |
+| Службова панель `/staff` для емітента й оператора | 🟡 Реалізовано, перевірено в браузері |
+| OIDC/MFA для працівників, підпис в HSM або офлайн | 🔵 Не реалізовано: службовий вхід захищає лише код із пошти |
 
 ## Межі відповідальності
 
@@ -67,7 +68,7 @@ npm run build
 npm start               # http://localhost:3000
 ```
 
-Без `SMTP_URL` код входу друкується в термінал. Демо-вхід: `graduate@example.org`, номери від `DEMO-0001/092026` до `DEMO-0005/092026`.
+Без `SMTP_URL` код входу друкується в термінал. Демо-вхід: `graduate@example.org`, службова панель `/staff`: `issuer@example.org` або `operator@example.org`, номери від `DEMO-0001/092026` до `DEMO-0005/092026`.
 
 Тести створюють і видаляють тимчасові бази, тому потрібен логін суперкористувача:
 
@@ -91,7 +92,7 @@ npm run import -- data.tsv --programmes programmes.json --files ./originals --is
 2. `DATABASE_URL` з логіном, що входить лише до `gc_api`. Якщо логін може змінити журнал, сервіс не стартує.
 3. `TRUST_PROXY` з адресою зворотного проксі. Без цього всі клієнти мають одну IP-адресу, і rate limit заблокує всіх разом.
 4. Ключі Turnstile. Без них підозрілі клієнти отримують 429 замість капчі.
-5. Створити емітента, увійти під ним і викликати `POST /api/v1/admin/keys/activate`:
+5. Створити емітента, увійти під ним на `/staff` і натиснути «Активувати ключ»:
 
 ```bash
 npm run create-staff -- issuer commission@example.org "Ім'я Прізвище"
@@ -115,18 +116,20 @@ npm run create-staff -- issuer commission@example.org "Ім'я Прізвище"
 | `GET /cabinet/certificates/:id/copy` | власник, емітент | Оригінал (PDF, JPEG або PNG) |
 | `POST /cabinet/certificates/:id/shares` `{scope, purpose, ttlHours, label?, maxViews?}` | власник | 201 `{url}`, показується один раз |
 | `DELETE /cabinet/shares/:id`, `POST /cabinet/certificates/:id/appeals` | власник | |
+| `GET /admin/certificates`, `GET /admin/certificates/:id` | емітент | Реєстр; картка з поштою власника й історією |
+| `POST /admin/certificates/:id/holder-email` `{email}` | емітент | Виправляє пошту й завершує сеанси власника |
 | `POST /admin/certificates` | емітент | Видача, див. `IssueInput` у `src/api/registry.ts` |
 | `POST /admin/certificates/:id/status` `{status, reason}` | емітент | `active ⇄ suspended → revoked`; `revoked` остаточний |
 | `POST /admin/certificates/:id/versions`, `…/visibility` | емітент | Нова версія; публічна видимість |
 | `GET /admin/export.csv`, `GET /admin/audit`, `GET /admin/tickets`, `POST /admin/tickets/:ref/close` | емітент | |
-| `POST /admin/keys/activate`, `POST /admin/keys/:kid/retire` | емітент | |
+| `GET /admin/keys`, `POST /admin/keys/activate`, `POST /admin/keys/:kid/retire` | емітент | |
 | `GET /ops/metrics`, `GET /ops/audit`, `GET /ops/audit/integrity` | оператор, емітент | Без персональних даних |
 
 `expired` не зберігається: стан обчислюється зі строку дії за київським часом, останній день ще чинний.
 
 **Незалежна перевірка підпису.** Підписано UTF-8 рядок `JSON.stringify(["vag-statement-v1", number, documentType, issuer, issuedOn, expiresOn, version, sha256])`, алгоритм Ed25519, ключ із `/issuer-keys` за `kid`.
 
-**Події журналу.** `CERTIFICATE_ISSUED`, `STATUS_CHANGED`, `FULL_COPY_DOWNLOADED`, `SHARE_TOKEN_CREATED`, `SHARE_TOKEN_REVOKED`, `VERIFY_QUERIED`; додатково `VERSION_ADDED`, `VISIBILITY_CHANGED`, `TICKET_*`, `REGISTRY_EXPORTED`, `KEY_*`. ПІБ, пошта, IP і повні номери не записуються.
+**Події журналу.** `CERTIFICATE_ISSUED`, `STATUS_CHANGED`, `FULL_COPY_DOWNLOADED`, `SHARE_TOKEN_CREATED`, `SHARE_TOKEN_REVOKED`, `VERIFY_QUERIED`; додатково `VERSION_ADDED`, `VISIBILITY_CHANGED`, `TICKET_*`, `REGISTRY_EXPORTED`, `KEY_*`, `HOLDER_EMAIL_CHANGED`. ПІБ, пошта, IP і повні номери не записуються.
 
 ## Чек-лист міграції з `page6.html`
 
