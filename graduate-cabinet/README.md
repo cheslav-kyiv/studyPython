@@ -75,6 +75,16 @@ npm start               # http://localhost:3000
 TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm test
 ```
 
+### Масовий імпорт
+
+Таблиця CSV або TSV з колонками `guide_id`, `badge_id`, `issue_date` (ДД.ММ.РРРР), `full_name`, `email`, `file` і необов'язковими `notes`, `expires_on`. Порожній `expires_on` означає безстроковий документ. Файл `programmes.json` зіставляє код із назвою програми: `{"OB MR": "Назва"}`; невідомий код є помилкою. Номер утворюється автоматично: `OB MR`, `guide0001`, 06.01.2026 → `OBMR-0001/012026`.
+
+```bash
+npm run import -- data.tsv --programmes programmes.json --files ./originals --issuer commission@example.org
+```
+
+Ця команда лише перевіряє дані. Для видачі додайте `--apply`. Помилка в будь-якому рядку зупиняє імпорт до першого запису; уже видані номери пропускаються. Таблиці з персональними даними не додавайте в репозиторій.
+
 ### Production
 
 1. `NODE_ENV=production`, `PUBLIC_ORIGIN=https://…`, `SMTP_URL`. Без них сервіс не стартує.

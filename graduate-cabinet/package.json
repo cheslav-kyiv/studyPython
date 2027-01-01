@@ -10,6 +10,7 @@
     "keygen": "node src/cli/keygen.ts",
     "migrate": "node --env-file-if-exists=.env src/cli/migrate.ts",
     "create-staff": "node --env-file-if-exists=.env src/cli/create-staff.ts",
+    "import": "node --env-file-if-exists=.env src/cli/import-badges.ts",
     "seed:demo": "node --env-file-if-exists=.env src/cli/seed-demo.ts",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env src/server.ts",
